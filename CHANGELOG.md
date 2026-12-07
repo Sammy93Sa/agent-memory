@@ -2,6 +2,11 @@
 
 All notable changes to this project. Dates are release dates.
 
+## [Unreleased]
+
+### Added
+- A plugin icon (`.claude-plugin/icon.png`, 1024 px), so `claude plugin validate` passes with no warnings.
+
 ## [0.1.0] - 2026-12-07
 
 First release. The Claude Code plugin now works end to end, and the agents can run through OpenRouter.
@@ -33,7 +38,6 @@ First release. The Claude Code plugin now works end to end, and the agents can r
 
 ### Known limitations
 - The Python package is named `src`, so `pip install -e .` installs a top-level package called `src`. Renaming it to `agent_memory` is planned.
-- The plugin has no icon yet; `claude plugin validate` reports this as its only warning.
 
 ## [0.1.0-alpha] - 2026-04-01
 
