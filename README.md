@@ -666,3 +666,16 @@ See [API_REFERENCE.md](./API_REFERENCE.md) for the complete SDK documentation.
 ## License
 
 MIT - see [LICENSE](./LICENSE)
+
+## OpenRouter
+
+Use any model on [OpenRouter](https://openrouter.ai/models) by slug (default `anthropic/claude-opus-5.5`) through its OpenAI-compatible API. The client lives in `src/agents/openrouter.py`.
+
+```bash
+pip install openai
+export OPENROUTER_API_KEY=sk-or-...   # create one at https://openrouter.ai/keys; never commit it
+python run_openrouter.py "Explain RAG in one sentence"
+python run_openrouter.py --model openai/gpt-5.6-luna "Hello"
+```
+
+From code: `from src.agents.openrouter import chat; chat("Hello")`. Failures (missing key, bad model, no credits, rate limits, timeouts, provider errors) raise `OpenRouterError` with a readable message.
