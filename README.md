@@ -671,8 +671,10 @@ MIT - see [LICENSE](./LICENSE)
 
 Use any model on [OpenRouter](https://openrouter.ai/models) by slug (default `anthropic/claude-opus-5.5`) through its OpenAI-compatible API. The client lives in `src/agents/openrouter.py`.
 
+The demo script is in the repository, so run these from the root of a source checkout:
+
 ```bash
-pip install openai
+pip install -e ".[openrouter]"        # or just: pip install openai
 export OPENROUTER_API_KEY=sk-or-...   # create one at https://openrouter.ai/keys; never commit it
 python run_openrouter.py "Explain RAG in one sentence"
 python run_openrouter.py --model openai/gpt-5.6-luna "Hello"
