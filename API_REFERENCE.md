@@ -35,7 +35,7 @@ automatic observation condensation, and orchestrated agent execution.
   - [AgentMetricsSummary](#agentmetricssummary)
   - [SystemMetricsSummary](#systemmetricssummary)
   - [MetricsTracker](#metricstracker)
-- [MCP Server](#mcp-server)
+- [Claude Code Plugin](#claude-code-plugin)
 - [Local LLM Integration](#local-llm-integration)
 
 ---
@@ -1453,68 +1453,50 @@ reviewer        3       55.0%   0.70x       1100ms
 
 ---
 
-## MCP Server
+## Claude Code Plugin
 
-The SDK can run as a Claude Code plugin via the Model Context Protocol (MCP).
-Configuration is defined in `plugin/plugin.json`.
+The repository root is a Claude Code plugin. Claude Code reads:
 
-### Plugin Configuration
+| File | Purpose |
+|------|---------|
+| `.claude-plugin/plugin.json` | Plugin manifest (name, version, description) |
+| `.mcp.json` | Starts `plugin/mcp_server.py` over stdio, with `AGENT_MEMORY_DATA=${CLAUDE_PLUGIN_DATA}` |
+| `hooks/hooks.json` | Registers the `PostToolUse` and `SessionStart` hooks |
+| `skills/memory-search/SKILL.md` | The `memory-search` skill |
 
-```json
-{
-  "name": "agent-memory",
-  "version": "0.1.0",
-  "description": "Save 60-90% on LLM token costs with intelligent memory compression",
-  "mcp_servers": {
-    "agent-memory": {
-      "command": "python",
-      "args": ["plugin/mcp_server.py"],
-      "transport": "stdio"
-    }
-  },
-  "hooks": {
-    "PostToolUse": {
-      "command": "python plugin/hooks/post_tool_use.py",
-      "timeout": 5000
-    },
-    "SessionStart": {
-      "command": "python plugin/hooks/session_start.py",
-      "timeout": 5000
-    }
-  }
-}
-```
+Requirements on the user's machine: Python 3.10+ as `python`, and `pip install mcp` (1.x or 2.x).
+To try a local checkout without installing it: `claude --plugin-dir /path/to/agent-memory`.
 
 ### Exposed MCP Tools
 
-The MCP server (when implemented at `plugin/mcp_server.py`) exposes the following
-tools for use within Claude Code sessions:
+Defined in `plugin/memory_tools.py`. In Claude Code they appear as
+`mcp__plugin_agent-memory_agent-memory__<tool>`.
 
-| Tool | Description |
-|------|-------------|
-| `get_observations` | Retrieve recent observations from the memory store. |
-| `search` | Semantic search across observations. |
-| `smart_search` | Natural language search with relevance ranking. |
-| `smart_outline` | Get a structural outline of stored knowledge. |
-| `smart_unfold` | Expand a specific observation or concept in detail. |
-| `timeline` | View the chronological history of observations. |
+| Tool | Required arguments | Returns |
+|------|--------------------|---------|
+| `memory_search` | `query`, `project` (optional `limit`, default 5) | Matching observations: id, type, title, narrative, facts, agent_id |
+| `memory_store` | `title`, `narrative`, `facts`, `project` (optional `obs_type`) | `{"stored": true, "id": ...}` |
+| `memory_stats` | `project` | Observation count, compression ratio, token savings |
+| `memory_context` | `project`, `agent_id`, `task` | Context built within the token budget, with usage figures |
+
+An unknown tool or a missing argument returns an error result (`isError: true`).
 
 ### Hook Behavior
 
-| Hook | Trigger | Purpose |
-|------|---------|---------|
-| `PostToolUse` | After every tool call in a Claude Code session | Automatically captures observations from tool outputs (file reads, code edits, command results). |
-| `SessionStart` | When a new Claude Code session begins | Loads relevant memory context for the current project. |
+Both hooks read Claude Code's JSON from stdin, always exit 0, and report problems
+only on stderr, so a memory failure never blocks a session.
 
-### Setup
+| Hook | Trigger | What it does |
+|------|---------|--------------|
+| `PostToolUse` | After `Read`, `Edit`, `Write`, `Grep`, `Glob`, `Bash`, `WebFetch`, `WebSearch`, `NotebookEdit` | Compresses `tool_input` and `tool_response` into one observation, stored under the session's `session_id` and the project named after `cwd`. Calls to the memory tools themselves are skipped. |
+| `SessionStart` | `startup`, `resume`, `clear`, `compact` | If the project has observations, prints `{"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": ...}}` with recent memory sized for the active model profile. Prints nothing otherwise. |
 
-To use as a Claude Code plugin, place the `plugin/` directory in your project and
-register it in your Claude Code settings:
+### Data location
 
-```bash
-# Install with MCP dependencies
-pip install agent-memory[mcp]
-```
+The hooks and the MCP server use the same SQLite file: `$AGENT_MEMORY_DATA/memory.db`,
+else `$CLAUDE_PLUGIN_DATA/memory.db` (Claude Code's per-plugin data folder,
+`~/.claude/plugins/data/agent-memory-<marketplace>/`), else `data/` in the plugin root.
+Set `CLAUDE_PROJECT` to override the project name taken from the working directory.
 
 ---
 

@@ -68,6 +68,14 @@ context = builder.build(
 
 #### Step 1: Install
 
+The plugin runs on your machine with Python 3.10+. Its only dependency is the MCP SDK:
+
+```bash
+pip install mcp
+```
+
+Make sure `python` on your PATH is that Python: the hooks and the MCP server are started with `python`.
+
 ```bash
 # Add the marketplace
 claude plugin marketplace add Keshab0310/agent-memory
@@ -144,12 +152,14 @@ claude plugin marketplace remove keshab-plugins
 #### Plugin Data Location
 
 All data is stored locally:
-- **SQLite database**: `~/.claude/plugins/data/agent-memory/memory.db`
+- **SQLite database**: `~/.claude/plugins/data/agent-memory-<marketplace>/memory.db` (Claude Code's per-plugin data folder, e.g. `agent-memory-keshab-plugins`)
 - **No data leaves your machine** — see [PRIVACY.md](./PRIVACY.md)
+
+Memory is kept per project, keyed by the name of the folder Claude Code runs in.
 
 Delete all plugin data:
 ```bash
-rm -rf ~/.claude/plugins/data/agent-memory/
+rm -rf ~/.claude/plugins/data/agent-memory-*/
 ```
 
 ---
@@ -523,12 +533,19 @@ src/
     router.py           # DAG-based multi-agent task router
   metrics/
     tracker.py          # Token/cache/latency tracking
-plugin/
-  mcp_server.py         # MCP server for Claude Code
-  hooks/
-    post_tool_use.py    # Auto-compress tool output
-    session_start.py    # Inject memory at session start
+.claude-plugin/
   plugin.json           # Claude Code plugin manifest
+  marketplace.json      # Marketplace listing
+.mcp.json               # Registers the MCP server with Claude Code
+hooks/
+  hooks.json            # Hook registration
+  post_tool_use.py      # Auto-compress tool output
+  session_start.py      # Inject memory at session start
+plugin/
+  mcp_server.py         # MCP server (works with mcp 1.x and 2.x)
+  memory_tools.py       # The four memory tools
+skills/
+  memory-search/        # /memory-search skill
 tests/
   test_memory.py        # Memory store + search + condensation tests
   test_orchestrator.py  # DAG execution + cache structure tests
