@@ -2,7 +2,7 @@
 End-to-end demo: 3 agents (researcher → coder → reviewer) with shared memory.
 
 Runs in DRY-RUN mode (no API key needed) by default.
-Set ANTHROPIC_API_KEY to run against the real API.
+Set ANTHROPIC_API_KEY or OPENROUTER_API_KEY to run against the real API.
 
 Validates:
 1. Prompt caching structure (cache breakpoints placed correctly)
@@ -13,7 +13,7 @@ Validates:
 
 Usage:
   python run_demo.py            # Dry-run with mock responses
-  python run_demo.py --live     # Real API calls (needs ANTHROPIC_API_KEY)
+  python run_demo.py --live     # Real API calls (needs ANTHROPIC_API_KEY or OPENROUTER_API_KEY)
 """
 
 import os
@@ -35,6 +35,10 @@ from src.metrics.tracker import MetricsTracker
 
 PROJECT = "demo-project"
 LIVE_MODE = "--live" in sys.argv
+if not LIVE_MODE:
+    # Mock mode patches anthropic.Anthropic; force that path so an
+    # OPENROUTER_API_KEY in the environment never triggers real calls.
+    os.environ["LLM_PROVIDER"] = "anthropic"
 
 # Fix Windows console encoding
 sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -373,9 +377,11 @@ def run_multi_agent_test():
     ]
 
     if LIVE_MODE:
-        # Real API — needs ANTHROPIC_API_KEY
-        if not os.environ.get("ANTHROPIC_API_KEY"):
-            print("  SKIPPED: Set ANTHROPIC_API_KEY for live mode")
+        # Real API — needs ANTHROPIC_API_KEY or OPENROUTER_API_KEY (env or .env)
+        from src.env import load_dotenv
+        load_dotenv()
+        if not (os.environ.get("ANTHROPIC_API_KEY") or os.environ.get("OPENROUTER_API_KEY")):
+            print("  SKIPPED: Set ANTHROPIC_API_KEY or OPENROUTER_API_KEY for live mode")
             return False
         mock_ctx = lambda: (yield)  # no-op context manager
     else:
@@ -446,7 +452,7 @@ def main():
     print("=" * 60)
     print(f"Mode: {'LIVE API' if LIVE_MODE else 'DRY-RUN (mock responses)'}")
     if not LIVE_MODE:
-        print("Tip: Run with --live flag + ANTHROPIC_API_KEY for real API calls")
+        print("Tip: Run with --live flag + ANTHROPIC_API_KEY or OPENROUTER_API_KEY for real API calls")
 
     results = []
 
@@ -465,7 +471,7 @@ def main():
     if all_passed:
         print("\nAll validations passed. System is ready.")
         if not LIVE_MODE:
-            print("Next step: Set ANTHROPIC_API_KEY and run: python run_demo.py --live")
+            print("Next step: Set ANTHROPIC_API_KEY or OPENROUTER_API_KEY and run: python run_demo.py --live")
     else:
         print("\nSome validations failed. Check output above.")
 

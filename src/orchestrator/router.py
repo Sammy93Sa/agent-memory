@@ -14,7 +14,7 @@ import uuid
 from dataclasses import dataclass, field
 from typing import Optional
 
-import anthropic
+from ..llm import make_client
 
 from ..agents.base import Agent, AgentConfig, AgentResult
 from ..agents.registry import get_agent_config
@@ -63,7 +63,7 @@ class Orchestrator:
         self.project = project
         self.router_model = router_model
         self.max_concurrent = max_concurrent
-        self.client = anthropic.Anthropic()
+        self.client = make_client()
         self.context_builder = ContextBuilder(memory)
         self.condenser = MemoryCondenser(memory)
 

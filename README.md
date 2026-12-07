@@ -681,4 +681,18 @@ python run_openrouter.py "Explain RAG in one sentence"
 python run_openrouter.py --model openai/gpt-5.6-luna "Hello"
 ```
 
+### Running the agents through OpenRouter
+
+You don't need an Anthropic key. When only `OPENROUTER_API_KEY` is set, the agents, the orchestrator's router and the memory condenser send their requests through OpenRouter. Anthropic model IDs are mapped to OpenRouter slugs (`claude-haiku-4-5-20251001` becomes `anthropic/claude-haiku-4.5`), and the prompt-cache breakpoints are passed through. To use another provider's model, give its slug, e.g. `AgentConfig(model="openai/gpt-5.6-luna")`.
+
+| Set | Provider used |
+|---|---|
+| `ANTHROPIC_API_KEY` | Anthropic API (takes priority) |
+| only `OPENROUTER_API_KEY` | OpenRouter |
+| `LLM_PROVIDER=anthropic` or `openrouter` | that one, whatever keys are set |
+
+```bash
+python run_demo.py --live   # works with either key
+```
+
 From code: `from src.agents.openrouter import chat; chat("Hello")`. Failures (missing key, bad model, no credits, rate limits, timeouts, provider errors) raise `OpenRouterError` with a readable message.
