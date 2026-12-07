@@ -9,9 +9,19 @@ Usage:
 """
 
 import argparse
+import re
 import sys
 
 from src.agents.openrouter import DEFAULT_MODEL, OpenRouterError, chat
+
+
+# Control characters other than tab and newline (e.g. ANSI escapes) are shown
+# escaped so remote text cannot rewrite the terminal.
+_CONTROL = re.compile(r"[\x00-\x08\x0b-\x1f\x7f-\x9f]")
+
+
+def safe(text: str) -> str:
+    return _CONTROL.sub(lambda m: f"\\x{ord(m.group()):02x}", text)
 
 
 def main() -> int:
@@ -24,10 +34,10 @@ def main() -> int:
     try:
         reply = chat(args.prompt, model=args.model, max_tokens=args.max_tokens)
     except OpenRouterError as e:
-        print(f"Error: {e}", file=sys.stderr)
+        print(f"Error: {safe(str(e))}", file=sys.stderr)
         return 1
 
-    print(f"[{args.model}]\n{reply}")
+    print(f"[{safe(args.model)}]\n{safe(reply)}")
     return 0
 
 

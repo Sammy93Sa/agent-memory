@@ -17,6 +17,7 @@ setup(
     extras_require={
         "vector": ["chromadb>=0.5.0"],
         "local": ["openai>=1.0.0"],
+        "openrouter": ["openai>=1.0.0"],
         "mcp": ["mcp>=1.0.0"],
         "all": ["chromadb>=0.5.0", "openai>=1.0.0", "mcp>=1.0.0"],
         "dev": ["pytest>=8.0", "chromadb>=0.5.0", "openai>=1.0.0"],

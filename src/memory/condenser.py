@@ -9,7 +9,7 @@ import re
 import time
 from typing import Optional
 
-import anthropic
+from ..llm import make_client
 
 from .store import MemoryStore, Observation, Summary
 
@@ -66,7 +66,7 @@ class MemoryCondenser:
     @property
     def client(self):
         if self._client is None:
-            self._client = anthropic.Anthropic()
+            self._client = make_client()
         return self._client
 
     def check_and_condense(

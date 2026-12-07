@@ -14,7 +14,7 @@ import uuid
 from dataclasses import dataclass, field
 from typing import Optional
 
-import anthropic
+from ..llm import make_client
 
 from ..cache.prompt_cache import build_cached_messages, extract_cache_metrics
 from ..memory.store import MemoryStore, Observation
@@ -74,7 +74,7 @@ class Agent:
             self.context_builder = context_builder
             self.condenser = condenser or MemoryCondenser(memory)
 
-        self.client = anthropic.Anthropic()
+        self.client = make_client()
         self.agent_id = f"{config.agent_type}-{uuid.uuid4().hex[:8]}"
         self.session_id = f"sess-{uuid.uuid4().hex[:12]}"
         self.turn_count = 0
