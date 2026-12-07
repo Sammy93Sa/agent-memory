@@ -33,15 +33,19 @@ Raw Tool Output (5,000 tokens)
 
 ### As a Python SDK
 
+agent-memory is not on PyPI yet. Install it from a source checkout (Python 3.10+):
+
 ```bash
-pip install agent-memory
+git clone <this repository> agent-memory && cd agent-memory
+pip install -e .
 ```
 
 ```python
-from agent_memory import MemoryStore, ContextBuilder
+from src.memory.store import MemoryStore, Observation
+from src.memory.context_builder import ContextBuilder
 
-# Initialize
-memory = MemoryStore("./my_project.db")
+# Initialize (chroma_path=None skips the optional ChromaDB layer)
+memory = MemoryStore(sqlite_path="./my_project.db", chroma_path=None)
 
 # Store a compressed observation
 memory.store_observation(Observation(
@@ -67,6 +71,14 @@ context = builder.build(
 ### As a Claude Code Plugin
 
 #### Step 1: Install
+
+The plugin runs on your machine with Python 3.10+. Its only dependency is the MCP SDK:
+
+```bash
+pip install mcp
+```
+
+Make sure `python` on your PATH is that Python: the hooks and the MCP server are started with `python`.
 
 ```bash
 # Add the marketplace
@@ -117,8 +129,10 @@ The 4 tools available:
 |------|-------------|-------------------|
 | `memory_search` | Searches past observations by keyword/topic | When you ask "what did we find about X?" |
 | `memory_store` | Manually stores an observation | When you say "remember this for later" |
-| `memory_stats` | Shows token savings dashboard | When you ask about costs or savings |
+| `memory_stats` | Shows token savings and estimated dollars saved | When you ask about costs or savings |
 | `memory_context` | Builds a context summary for a task | When starting complex multi-step work |
+
+The dollar figure is an estimate: saved tokens × your model's input price. It assumes $3 per million input tokens; set `AGENT_MEMORY_PRICE_PER_MTOK` (for example `1` for Haiku 4.5) to match your model.
 
 #### Step 4: Check It's Working
 
@@ -144,12 +158,14 @@ claude plugin marketplace remove keshab-plugins
 #### Plugin Data Location
 
 All data is stored locally:
-- **SQLite database**: `~/.claude/plugins/data/agent-memory/memory.db`
+- **SQLite database**: `~/.claude/plugins/data/agent-memory-<marketplace>/memory.db` (Claude Code's per-plugin data folder, e.g. `agent-memory-keshab-plugins`)
 - **No data leaves your machine** — see [PRIVACY.md](./PRIVACY.md)
+
+Memory is kept per project, keyed by the name of the folder Claude Code runs in.
 
 Delete all plugin data:
 ```bash
-rm -rf ~/.claude/plugins/data/agent-memory/
+rm -rf ~/.claude/plugins/data/agent-memory-*/
 ```
 
 ---
@@ -523,12 +539,19 @@ src/
     router.py           # DAG-based multi-agent task router
   metrics/
     tracker.py          # Token/cache/latency tracking
-plugin/
-  mcp_server.py         # MCP server for Claude Code
-  hooks/
-    post_tool_use.py    # Auto-compress tool output
-    session_start.py    # Inject memory at session start
+.claude-plugin/
   plugin.json           # Claude Code plugin manifest
+  marketplace.json      # Marketplace listing
+.mcp.json               # Registers the MCP server with Claude Code
+hooks/
+  hooks.json            # Hook registration
+  post_tool_use.py      # Auto-compress tool output
+  session_start.py      # Inject memory at session start
+plugin/
+  mcp_server.py         # MCP server (works with mcp 1.x and 2.x)
+  memory_tools.py       # The four memory tools
+skills/
+  memory-search/        # /memory-search skill
 tests/
   test_memory.py        # Memory store + search + condensation tests
   test_orchestrator.py  # DAG execution + cache structure tests
@@ -551,7 +574,8 @@ tests/
 | Multi-agent shared memory | Working |
 | DAG-based orchestrator | Working |
 | Metrics dashboard | Working |
-| Claude Code plugin (MCP + hooks) | Beta |
+| Claude Code plugin (MCP + hooks) | Working (verified in real Claude Code sessions) |
+| OpenRouter as LLM provider | Working |
 
 ---
 
@@ -563,12 +587,14 @@ tests/
 python run_demo.py
 ```
 
-### Live with Anthropic API
+### Live (Anthropic or OpenRouter)
 
 ```bash
-export ANTHROPIC_API_KEY=sk-ant-...
+export ANTHROPIC_API_KEY=sk-ant-...    # or: export OPENROUTER_API_KEY=sk-or-...
 python run_demo.py --live
 ```
+
+A key in `.env` works too (copy `.env.example`). The live demo makes paid API calls; with no credits it stops with a readable error.
 
 ### Local LLM (Ollama)
 
@@ -586,7 +612,7 @@ pip install -e ".[dev]"
 pytest tests/ -v
 ```
 
-All 14 tests cover: memory CRUD, agent isolation, condensation, semantic search, token budgets, cache breakpoints, DAG execution, and metrics logging.
+The 53 tests cover memory CRUD, agent isolation, condensation, semantic search, token budgets, cache breakpoints, DAG execution and metrics, plus the OpenRouter client and adapter, `.env` loading, the MCP server over stdio, and the plugin hooks run as Claude Code runs them. None of them call a paid API.
 
 ---
 
@@ -595,7 +621,7 @@ All 14 tests cover: memory CRUD, agent isolation, condensation, semantic search,
 ### Memory Budget
 
 ```python
-from agent_memory import ContextBudget
+from src.memory.context_builder import ContextBudget
 
 budget = ContextBudget(
     total=8000,           # Total token budget for context
@@ -609,7 +635,7 @@ budget = ContextBudget(
 ### Rate Limiting
 
 ```python
-from agent_memory.cache import RateLimiter
+from src.cache.rate_limiter import RateLimiter
 
 limiter = RateLimiter(
     requests_per_minute=50,
@@ -650,7 +676,7 @@ Measured on real workloads (not synthetic):
 
 ## API Reference
 
-See [API_REFERENCE.md](./API_REFERENCE.md) for the complete SDK documentation.
+See [API_REFERENCE.md](./API_REFERENCE.md) for the complete SDK documentation, and [CHANGELOG.md](./CHANGELOG.md) for what changed in each release.
 
 ---
 

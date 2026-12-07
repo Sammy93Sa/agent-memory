@@ -8,6 +8,7 @@ either major version of the `mcp` package (see mcp_server.py).
 """
 
 import json
+import os
 
 from src.memory.context_builder import ContextBuilder
 from src.memory.store import MemoryStore, Observation
@@ -51,7 +52,7 @@ TOOLS = [
     },
     {
         "name": "memory_stats",
-        "description": "Return token economics dashboard: compression ratio, savings %, observation count.",
+        "description": "Return token economics dashboard: compression ratio, savings %, estimated dollars saved, observation count.",
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -74,6 +75,21 @@ TOOLS = [
         },
     },
 ]
+
+# Input price used to turn saved tokens into dollars. Default: Sonnet 4.6, the
+# SDK's default model, at $3 per million input tokens. Override with
+# AGENT_MEMORY_PRICE_PER_MTOK to match the model you use.
+DEFAULT_PRICE_PER_MTOK = 3.0
+
+
+def price_per_mtok() -> float:
+    raw = os.environ.get("AGENT_MEMORY_PRICE_PER_MTOK", "").strip()
+    try:
+        value = float(raw) if raw else DEFAULT_PRICE_PER_MTOK
+    except ValueError:
+        return DEFAULT_PRICE_PER_MTOK
+    return value if value >= 0 else DEFAULT_PRICE_PER_MTOK
+
 
 _REQUIRED = {t["name"]: t["inputSchema"]["required"] for t in TOOLS}
 
@@ -138,6 +154,13 @@ def call_tool(store: MemoryStore, name: str, arguments: dict | None) -> str:
             "savings_tokens": economics["savings"],
             "savings_percent": f"{economics['savings_percent']}%",
         }
+        price = price_per_mtok()
+        result["estimated_savings_usd"] = round(max(economics["savings"], 0) * price / 1_000_000, 4)
+        result["price_per_million_input_tokens_usd"] = price
+        result["pricing_note"] = (
+            "Estimate: saved tokens x input price. Set AGENT_MEMORY_PRICE_PER_MTOK "
+            "to your model's price per million input tokens."
+        )
         return json.dumps(result, indent=2)
 
     # memory_context
