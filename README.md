@@ -125,8 +125,10 @@ The 4 tools available:
 |------|-------------|-------------------|
 | `memory_search` | Searches past observations by keyword/topic | When you ask "what did we find about X?" |
 | `memory_store` | Manually stores an observation | When you say "remember this for later" |
-| `memory_stats` | Shows token savings dashboard | When you ask about costs or savings |
+| `memory_stats` | Shows token savings and estimated dollars saved | When you ask about costs or savings |
 | `memory_context` | Builds a context summary for a task | When starting complex multi-step work |
+
+The dollar figure is an estimate: saved tokens × your model's input price. It assumes $3 per million input tokens; set `AGENT_MEMORY_PRICE_PER_MTOK` (for example `1` for Haiku 4.5) to match your model.
 
 #### Step 4: Check It's Working
 

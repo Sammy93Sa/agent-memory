@@ -1476,7 +1476,7 @@ Defined in `plugin/memory_tools.py`. In Claude Code they appear as
 |------|--------------------|---------|
 | `memory_search` | `query`, `project` (optional `limit`, default 5) | Matching observations: id, type, title, narrative, facts, agent_id |
 | `memory_store` | `title`, `narrative`, `facts`, `project` (optional `obs_type`) | `{"stored": true, "id": ...}` |
-| `memory_stats` | `project` | Observation count, compression ratio, token savings |
+| `memory_stats` | `project` | Observation count, compression ratio, token savings, estimated dollars saved (`estimated_savings_usd`; price per million input tokens from `AGENT_MEMORY_PRICE_PER_MTOK`, default 3.0) |
 | `memory_context` | `project`, `agent_id`, `task` | Context built within the token budget, with usage figures |
 
 An unknown tool or a missing argument returns an error result (`isError: true`).
