@@ -80,6 +80,8 @@ pip install mcp
 
 Make sure `python` on your PATH is that Python: the hooks and the MCP server are started with `python`.
 
+This installs from [Sammy93Sa/agent-memory](https://github.com/Sammy93Sa/agent-memory), a fork of [Keshab0310/agent-memory](https://github.com/Keshab0310/agent-memory) that adds OpenRouter support and the plugin fixes listed in the [changelog](./CHANGELOG.md). The fork is maintained separately; the plugin's author field and the marketplace name (`keshab-plugins`) still credit the original author.
+
 ```bash
 # Add the marketplace
 claude plugin marketplace add Sammy93Sa/agent-memory

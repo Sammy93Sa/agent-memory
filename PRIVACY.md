@@ -52,4 +52,4 @@ rm ./data/memory.db
 
 ## Contact
 
-For privacy questions, open an issue at: https://github.com/Sammy93Sa/agent-memory/issues
+This distribution is maintained at [Sammy93Sa/agent-memory](https://github.com/Sammy93Sa/agent-memory), a fork of Keshab0310/agent-memory. For privacy questions about it, open an issue at: https://github.com/Sammy93Sa/agent-memory/issues
