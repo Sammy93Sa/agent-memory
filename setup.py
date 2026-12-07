@@ -8,7 +8,7 @@ setup(
     long_description_content_type="text/markdown",
     author="agent-memory contributors",
     license="MIT",
-    url="https://github.com/Keshab0310/agent-memory",
+    url="https://github.com/Sammy93Sa/agent-memory",
     packages=find_packages(),
     python_requires=">=3.10",
     install_requires=[

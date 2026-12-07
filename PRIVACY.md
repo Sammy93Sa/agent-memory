@@ -52,4 +52,4 @@ rm ./data/memory.db
 
 ## Contact
 
-For privacy questions, open an issue at: https://github.com/Keshab0310/agent-memory/issues
+For privacy questions, open an issue at: https://github.com/Sammy93Sa/agent-memory/issues

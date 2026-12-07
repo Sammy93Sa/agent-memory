@@ -36,7 +36,7 @@ Raw Tool Output (5,000 tokens)
 agent-memory is not on PyPI yet. Install it from a source checkout (Python 3.10+):
 
 ```bash
-git clone <this repository> agent-memory && cd agent-memory
+git clone https://github.com/Sammy93Sa/agent-memory.git && cd agent-memory
 pip install -e .
 ```
 
@@ -82,7 +82,7 @@ Make sure `python` on your PATH is that Python: the hooks and the MCP server are
 
 ```bash
 # Add the marketplace
-claude plugin marketplace add Keshab0310/agent-memory
+claude plugin marketplace add Sammy93Sa/agent-memory
 
 # Install the plugin
 claude plugin install agent-memory@keshab-plugins
