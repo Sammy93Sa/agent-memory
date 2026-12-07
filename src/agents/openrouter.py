@@ -4,8 +4,8 @@ OpenRouter client — one OpenAI-compatible endpoint for hundreds of models.
 Docs: https://openrouter.ai/docs/quickstart
 Models (pick by slug, e.g. "anthropic/claude-opus-5.5"): https://openrouter.ai/models
 
-The API key is read from the OPENROUTER_API_KEY environment variable and is
-never written to disk. Create one at https://openrouter.ai/keys.
+The API key is read from the OPENROUTER_API_KEY environment variable, or from
+a gitignored .env file. Never put it in code. Create one at https://openrouter.ai/keys.
 """
 
 import os
@@ -13,6 +13,8 @@ from typing import Optional
 
 import openai
 from openai import OpenAI
+
+from ..env import load_dotenv
 
 OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1"
 DEFAULT_MODEL = "anthropic/claude-opus-5.5"
@@ -23,13 +25,21 @@ class OpenRouterError(RuntimeError):
 
 
 def get_client(api_key: Optional[str] = None) -> OpenAI:
-    """Return an OpenAI client pointed at OpenRouter."""
+    """Return an OpenAI client pointed at OpenRouter.
+
+    The key comes from api_key, else OPENROUTER_API_KEY in the environment,
+    else a .env file in the current directory or the repository root.
+    """
+    if not api_key:
+        load_dotenv()
     key = api_key or os.environ.get("OPENROUTER_API_KEY")
     if not key:
         raise OpenRouterError(
             "OPENROUTER_API_KEY is not set. Create a key at "
-            "https://openrouter.ai/keys and export it, e.g.\n"
-            "  export OPENROUTER_API_KEY=sk-or-..."
+            "https://openrouter.ai/keys and either export it:\n"
+            "  export OPENROUTER_API_KEY=sk-or-...\n"
+            "or put this line in a .env file at the repository root:\n"
+            "  OPENROUTER_API_KEY=sk-or-..."
         )
     return OpenAI(
         base_url=OPENROUTER_BASE_URL,

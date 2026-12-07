@@ -676,6 +676,7 @@ The demo script is in the repository, so run these from the root of a source che
 ```bash
 pip install -e ".[openrouter]"        # or just: pip install openai
 export OPENROUTER_API_KEY=sk-or-...   # create one at https://openrouter.ai/keys; never commit it
+# or: cp .env.example .env and put the key there (.env is gitignored)
 python run_openrouter.py "Explain RAG in one sentence"
 python run_openrouter.py --model openai/gpt-5.6-luna "Hello"
 ```

@@ -3,26 +3,32 @@ MCP Server — Model Context Protocol server for the multi-agent memory system.
 
 Exposes memory search, store, stats, and context tools over stdio transport.
 Designed for use as a Claude Code MCP plugin.
+
+Works with both major versions of the `mcp` package: v1 registers handlers
+with decorators, v2 passes them to the Server constructor. The tools
+themselves live in plugin/memory_tools.py.
 """
 
-import json
 import os
 import sys
 from pathlib import Path
 
-# CLAUDE_PLUGIN_ROOT points to plugin/ dir. src/ is one level above (repo root).
-PLUGIN_ROOT = Path(os.environ.get("CLAUDE_PLUGIN_ROOT", Path(__file__).resolve().parent))
+# Resolve paths from this file, not CLAUDE_PLUGIN_ROOT: Claude Code sets that to
+# the plugin's root (the repo root here), which is not this directory.
+PLUGIN_ROOT = Path(__file__).resolve().parent
 REPO_ROOT = PLUGIN_ROOT.parent
 for p in [str(PLUGIN_ROOT), str(REPO_ROOT)]:
     if p not in sys.path:
         sys.path.insert(0, p)
 
+import mcp.types as types
 from mcp.server import Server
 from mcp.server.stdio import stdio_server
-from mcp.types import Tool, TextContent
 
-from src.memory.store import MemoryStore, Observation
-from src.memory.context_builder import ContextBuilder
+from src.memory.store import MemoryStore
+from memory_tools import TOOLS, ToolError, call_tool
+
+SERVER_NAME = "agent-memory"
 
 # Shared memory store instance
 _store: MemoryStore | None = None
@@ -40,150 +46,54 @@ def get_store() -> MemoryStore:
     return _store
 
 
-app = Server("agent-memory")
+def _tool_list() -> list[types.Tool]:
+    # model_validate with camelCase keys works on both SDK versions.
+    return [types.Tool.model_validate(t) for t in TOOLS]
 
 
-@app.list_tools()
-async def list_tools() -> list[Tool]:
-    return [
-        Tool(
-            name="memory_search",
-            description="Semantic/FTS search across observations in the memory store.",
-            inputSchema={
-                "type": "object",
-                "properties": {
-                    "query": {"type": "string", "description": "Search query text"},
-                    "project": {"type": "string", "description": "Project identifier"},
-                    "limit": {"type": "integer", "description": "Max results to return", "default": 5},
-                },
-                "required": ["query", "project"],
-            },
-        ),
-        Tool(
-            name="memory_store",
-            description="Store a compressed observation into the memory system.",
-            inputSchema={
-                "type": "object",
-                "properties": {
-                    "title": {"type": "string", "description": "Observation title"},
-                    "narrative": {"type": "string", "description": "Brief narrative of what happened"},
-                    "facts": {
-                        "type": "array",
-                        "items": {"type": "string"},
-                        "description": "List of factual findings",
-                    },
-                    "obs_type": {
-                        "type": "string",
-                        "description": "Type: discovery, bugfix, feature, refactor, change, decision",
-                        "default": "discovery",
-                    },
-                    "project": {"type": "string", "description": "Project identifier"},
-                },
-                "required": ["title", "narrative", "facts", "project"],
-            },
-        ),
-        Tool(
-            name="memory_stats",
-            description="Return token economics dashboard: compression ratio, savings %, observation count.",
-            inputSchema={
-                "type": "object",
-                "properties": {
-                    "project": {"type": "string", "description": "Project identifier"},
-                },
-                "required": ["project"],
-            },
-        ),
-        Tool(
-            name="memory_context",
-            description="Build and return injected context within token budget for an agent.",
-            inputSchema={
-                "type": "object",
-                "properties": {
-                    "project": {"type": "string", "description": "Project identifier"},
-                    "agent_id": {"type": "string", "description": "Agent identifier"},
-                    "task": {"type": "string", "description": "Current task description"},
-                },
-                "required": ["project", "agent_id", "task"],
-            },
-        ),
-    ]
+def _run(name: str, arguments: dict | None) -> tuple[str, bool]:
+    """Run a tool; return (text, is_error)."""
+    try:
+        return call_tool(get_store(), name, arguments), False
+    except ToolError as e:
+        return str(e), True
 
 
-@app.call_tool()
-async def call_tool(name: str, arguments: dict) -> list[TextContent]:
-    store = get_store()
+def _text(text: str) -> types.TextContent:
+    return types.TextContent(type="text", text=text)
 
-    if name == "memory_search":
-        query = arguments["query"]
-        project = arguments["project"]
-        limit = arguments.get("limit", 5)
 
-        results = store.semantic_search(query=query, project=project, limit=limit)
-        output = []
-        for obs in results:
-            output.append({
-                "id": obs.id,
-                "type": obs.obs_type,
-                "title": obs.title,
-                "narrative": obs.narrative,
-                "facts": obs.facts,
-                "agent_id": obs.agent_id,
-            })
-        return [TextContent(type="text", text=json.dumps(output, indent=2))]
+def build_server() -> Server:
+    if hasattr(Server, "list_tools"):
+        # mcp v1: decorator API.
+        app = Server(SERVER_NAME)
 
-    elif name == "memory_store":
-        obs = Observation(
-            agent_id=arguments.get("agent_id", "claude-code"),
-            project=arguments["project"],
-            session_id=arguments.get("session_id", "mcp-session"),
-            obs_type=arguments.get("obs_type", "discovery"),
-            title=arguments["title"],
-            narrative=arguments["narrative"],
-            facts=arguments.get("facts", []),
-        )
-        obs_id = store.store_observation(obs)
-        return [TextContent(type="text", text=json.dumps({"stored": True, "id": obs_id}))]
+        @app.list_tools()
+        async def list_tools() -> list[types.Tool]:
+            return _tool_list()
 
-    elif name == "memory_stats":
-        project = arguments["project"]
-        economics = store.get_token_economics(project)
-        compression_ratio = (
-            round(economics["discovery_tokens"] / economics["read_tokens"], 1)
-            if economics["read_tokens"] > 0
-            else 0
-        )
-        result = {
-            "total_observations": economics["total_observations"],
-            "discovery_tokens": economics["discovery_tokens"],
-            "read_tokens": economics["read_tokens"],
-            "compression_ratio": f"{compression_ratio}:1",
-            "savings_tokens": economics["savings"],
-            "savings_percent": f"{economics['savings_percent']}%",
-        }
-        return [TextContent(type="text", text=json.dumps(result, indent=2))]
+        @app.call_tool()
+        async def handle_call(name: str, arguments: dict) -> list[types.TextContent]:
+            text, is_error = _run(name, arguments)
+            if is_error:
+                raise ValueError(text)  # v1 turns this into an isError result
+            return [_text(text)]
 
-    elif name == "memory_context":
-        project = arguments["project"]
-        agent_id = arguments["agent_id"]
-        task = arguments["task"]
+        return app
 
-        builder = ContextBuilder(memory=store)
-        context = builder.build(project=project, agent_id=agent_id, task_description=task)
-        report = builder.get_token_report(context)
+    # mcp v2: handlers passed to the constructor.
+    async def on_list_tools(ctx, params) -> types.ListToolsResult:
+        return types.ListToolsResult(tools=_tool_list())
 
-        result = {
-            "context": context,
-            "tokens_used": report["context_tokens"],
-            "budget_total": report["budget_total"],
-            "utilization_pct": report["utilization_pct"],
-        }
-        return [TextContent(type="text", text=json.dumps(result, indent=2))]
+    async def on_call_tool(ctx, params) -> types.CallToolResult:
+        text, is_error = _run(params.name, params.arguments)
+        return types.CallToolResult(content=[_text(text)], is_error=is_error)
 
-    else:
-        return [TextContent(type="text", text=json.dumps({"error": f"Unknown tool: {name}"}))]
+    return Server(SERVER_NAME, on_list_tools=on_list_tools, on_call_tool=on_call_tool)
 
 
 async def main():
+    app = build_server()
     async with stdio_server() as (read_stream, write_stream):
         await app.run(read_stream, write_stream, app.create_initialization_options())
 

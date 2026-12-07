@@ -117,8 +117,11 @@ def test_owned_client_closed_and_injected_client_left_open(make_client, monkeypa
     assert not injected.is_closed()
 
 
-def test_missing_key_raises(monkeypatch):
+def test_missing_key_raises(monkeypatch, tmp_path):
+    import src.agents.openrouter as mod
+
     monkeypatch.delenv("OPENROUTER_API_KEY", raising=False)
+    monkeypatch.setattr(mod, "load_dotenv", lambda: [])  # ignore any real .env
     with pytest.raises(OpenRouterError, match="OPENROUTER_API_KEY"):
         chat("hello")
 
@@ -139,3 +142,13 @@ def test_demo_escapes_control_characters(monkeypatch, capsys):
     assert run_openrouter.main() == 1
     err = capsys.readouterr().err
     assert "\x1b" not in err and "\x07" not in err and "\\x1b" in err
+
+
+def test_key_read_from_dotenv(monkeypatch, tmp_path):
+    import src.agents.openrouter as mod
+    from src.env import load_dotenv
+
+    (tmp_path / ".env").write_text("OPENROUTER_API_KEY=sk-or-from-dotenv\n")
+    monkeypatch.delenv("OPENROUTER_API_KEY", raising=False)
+    monkeypatch.setattr(mod, "load_dotenv", lambda: load_dotenv([tmp_path / ".env"]))
+    assert mod.get_client().api_key == "sk-or-from-dotenv"
