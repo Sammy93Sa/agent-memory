@@ -55,6 +55,7 @@ def chat(
 
     Raises OpenRouterError with a readable message on any failure.
     """
+    owns_client = client is None
     client = client or get_client()
     messages = []
     if system:
@@ -65,6 +66,7 @@ def chat(
         resp = client.chat.completions.create(
             model=model, messages=messages, max_tokens=max_tokens
         )
+        return _reply_text(resp)
     except openai.AuthenticationError as e:
         raise OpenRouterError(f"Invalid or missing API key (401): {e.message}") from e
     except openai.PermissionDeniedError as e:
@@ -82,18 +84,44 @@ def chat(
         raise OpenRouterError("Request to OpenRouter timed out") from e
     except openai.APIConnectionError as e:
         raise OpenRouterError(f"Could not reach OpenRouter: {e}") from e
+    except (openai.APIError, ValueError) as e:
+        # Malformed or non-JSON body, or a response the SDK could not validate.
+        raise OpenRouterError(f"Unreadable response from OpenRouter: {e}") from e
+    finally:
+        if owns_client:
+            client.close()
 
-    # OpenRouter can return HTTP 200 with an error object (e.g. a provider
-    # failed mid-request), so check the body too.
+
+def _error_message(err) -> str:
+    if isinstance(err, dict):
+        return str(err.get("message") or err)
+    return str(getattr(err, "message", None) or err)
+
+
+def _reply_text(resp) -> str:
+    """Extract the reply text, raising OpenRouterError on any failure."""
+    # OpenRouter can return HTTP 200 with an error object, either at the top
+    # level or on a choice that also carries partial text. Check both.
     err = getattr(resp, "error", None)
     if err:
-        msg = err.get("message") if isinstance(err, dict) else str(err)
-        raise OpenRouterError(f"Provider error: {msg}")
-    if not resp.choices:
+        raise OpenRouterError(f"Provider error: {_error_message(err)}")
+
+    choices = getattr(resp, "choices", None)
+    if not isinstance(choices, list):
+        raise OpenRouterError(f"Unexpected response from OpenRouter: {str(resp)[:200]!r}")
+    if not choices:
         raise OpenRouterError("OpenRouter returned no choices")
 
-    content = resp.choices[0].message.content
-    if not content:
-        reason = resp.choices[0].finish_reason
-        raise OpenRouterError(f"Empty reply (finish_reason={reason})")
+    choice = choices[0]
+    choice_err = getattr(choice, "error", None)
+    if choice_err:
+        raise OpenRouterError(f"Provider error: {_error_message(choice_err)}")
+    finish_reason = getattr(choice, "finish_reason", None)
+    if finish_reason == "error":
+        raise OpenRouterError("Provider error (finish_reason=error)")
+
+    message = getattr(choice, "message", None)
+    content = getattr(message, "content", None)
+    if not isinstance(content, str) or not content:
+        raise OpenRouterError(f"Empty reply (finish_reason={finish_reason})")
     return content
