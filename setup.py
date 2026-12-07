@@ -20,12 +20,7 @@ setup(
         "openrouter": ["openai>=1.0.0"],
         "mcp": ["mcp>=1.0.0"],
         "all": ["chromadb>=0.5.0", "openai>=1.0.0", "mcp>=1.0.0"],
-        "dev": ["pytest>=8.0", "chromadb>=0.5.0", "openai>=1.0.0"],
-    },
-    entry_points={
-        "console_scripts": [
-            "agent-memory=src.cli:main",
-        ],
+        "dev": ["pytest>=8.0", "chromadb>=0.5.0", "openai>=1.0.0", "mcp>=1.0.0"],
     },
     classifiers=[
         "Development Status :: 3 - Alpha",

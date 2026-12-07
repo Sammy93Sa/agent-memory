@@ -33,15 +33,19 @@ Raw Tool Output (5,000 tokens)
 
 ### As a Python SDK
 
+agent-memory is not on PyPI yet. Install it from a source checkout (Python 3.10+):
+
 ```bash
-pip install agent-memory
+git clone <this repository> agent-memory && cd agent-memory
+pip install -e .
 ```
 
 ```python
-from agent_memory import MemoryStore, ContextBuilder
+from src.memory.store import MemoryStore, Observation
+from src.memory.context_builder import ContextBuilder
 
-# Initialize
-memory = MemoryStore("./my_project.db")
+# Initialize (chroma_path=None skips the optional ChromaDB layer)
+memory = MemoryStore(sqlite_path="./my_project.db", chroma_path=None)
 
 # Store a compressed observation
 memory.store_observation(Observation(
@@ -570,7 +574,8 @@ tests/
 | Multi-agent shared memory | Working |
 | DAG-based orchestrator | Working |
 | Metrics dashboard | Working |
-| Claude Code plugin (MCP + hooks) | Beta |
+| Claude Code plugin (MCP + hooks) | Working (verified in real Claude Code sessions) |
+| OpenRouter as LLM provider | Working |
 
 ---
 
@@ -582,12 +587,14 @@ tests/
 python run_demo.py
 ```
 
-### Live with Anthropic API
+### Live (Anthropic or OpenRouter)
 
 ```bash
-export ANTHROPIC_API_KEY=sk-ant-...
+export ANTHROPIC_API_KEY=sk-ant-...    # or: export OPENROUTER_API_KEY=sk-or-...
 python run_demo.py --live
 ```
+
+A key in `.env` works too (copy `.env.example`). The live demo makes paid API calls; with no credits it stops with a readable error.
 
 ### Local LLM (Ollama)
 
@@ -605,7 +612,7 @@ pip install -e ".[dev]"
 pytest tests/ -v
 ```
 
-All 14 tests cover: memory CRUD, agent isolation, condensation, semantic search, token budgets, cache breakpoints, DAG execution, and metrics logging.
+The 53 tests cover memory CRUD, agent isolation, condensation, semantic search, token budgets, cache breakpoints, DAG execution and metrics, plus the OpenRouter client and adapter, `.env` loading, the MCP server over stdio, and the plugin hooks run as Claude Code runs them. None of them call a paid API.
 
 ---
 
@@ -614,7 +621,7 @@ All 14 tests cover: memory CRUD, agent isolation, condensation, semantic search,
 ### Memory Budget
 
 ```python
-from agent_memory import ContextBudget
+from src.memory.context_builder import ContextBudget
 
 budget = ContextBudget(
     total=8000,           # Total token budget for context
@@ -628,7 +635,7 @@ budget = ContextBudget(
 ### Rate Limiting
 
 ```python
-from agent_memory.cache import RateLimiter
+from src.cache.rate_limiter import RateLimiter
 
 limiter = RateLimiter(
     requests_per_minute=50,
@@ -669,7 +676,7 @@ Measured on real workloads (not synthetic):
 
 ## API Reference
 
-See [API_REFERENCE.md](./API_REFERENCE.md) for the complete SDK documentation.
+See [API_REFERENCE.md](./API_REFERENCE.md) for the complete SDK documentation, and [CHANGELOG.md](./CHANGELOG.md) for what changed in each release.
 
 ---
 
