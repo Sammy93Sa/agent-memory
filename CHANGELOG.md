@@ -11,6 +11,7 @@ First release. The Claude Code plugin now works end to end, and the agents can r
 - **Provider choice for agents.** The agents, the orchestrator's router and the memory condenser use Anthropic when `ANTHROPIC_API_KEY` is set and OpenRouter when only `OPENROUTER_API_KEY` is set; `LLM_PROVIDER` overrides the choice. Anthropic model IDs are mapped to OpenRouter slugs, prompt-cache breakpoints are passed through, and cache usage is reported the same way.
 - **`.env` loading.** Keys can be kept in a gitignored `.env` (see `.env.example`). Variables already set in the environment win.
 - **Dollar estimate in `memory_stats`.** `estimated_savings_usd` is saved tokens × the input price per million tokens: $3 by default, or `AGENT_MEMORY_PRICE_PER_MTOK`.
+- A plugin icon (`.claude-plugin/icon.png`) and a marketplace description; `claude plugin validate` passes with no warnings.
 - Tests for the OpenRouter client and adapter, `.env` loading, the MCP server over stdio, the memory tools, and the plugin hooks run as Claude Code runs them: 53 in all, none of which call a paid API.
 
 ### Fixed
@@ -33,7 +34,6 @@ First release. The Claude Code plugin now works end to end, and the agents can r
 
 ### Known limitations
 - The Python package is named `src`, so `pip install -e .` installs a top-level package called `src`. Renaming it to `agent_memory` is planned.
-- The plugin has no icon yet; `claude plugin validate` reports this as its only warning.
 
 ## [0.1.0-alpha] - 2026-04-01
 
