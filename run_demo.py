@@ -165,6 +165,18 @@ def make_mock_response(agent_type: str, turn: int = 1):
     return mock
 
 
+def _is_api_error(exc: Exception) -> bool:
+    """True for request failures from OpenRouter or the Anthropic API."""
+    from src.agents.openrouter import OpenRouterError
+    if isinstance(exc, OpenRouterError):
+        return True
+    try:
+        import anthropic
+        return isinstance(exc, anthropic.APIError)
+    except ImportError:
+        return False
+
+
 class MockAnthropicClient:
     """Drop-in mock for anthropic.Anthropic()."""
     def __init__(self):
@@ -396,7 +408,14 @@ def run_multi_agent_test():
             config = get_agent_config(agent_type)
             agent = Agent(config=config, memory=memory, project=PROJECT)
 
-            result = agent.execute(task, shared_context=shared_ctx)
+            try:
+                result = agent.execute(task, shared_context=shared_ctx)
+            except Exception as e:  # API failures: report clearly, don't dump a traceback
+                if not _is_api_error(e):
+                    raise
+                print(f"    API ERROR: {e}")
+                print("    Stopping the multi-agent test.")
+                return False
 
             print(f"    Response: {result.response_text[:120]}...")
             print(f"    Observations: {len(result.observations)}")
