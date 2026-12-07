@@ -5,7 +5,7 @@ All notable changes to this project. Dates are release dates.
 ## [Unreleased]
 
 ### Added
-- A plugin icon (`.claude-plugin/icon.png`, 1024 px), so `claude plugin validate` passes with no warnings.
+- A plugin icon (`.claude-plugin/icon.png`, 1024 px), and a marketplace description, so `claude plugin validate` passes with no warnings.
 
 ## [0.1.0] - 2026-12-07
 

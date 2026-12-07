@@ -4,6 +4,9 @@
     "name": "Keshab0310",
     "url": "https://github.com/Keshab0310"
   },
+  "metadata": {
+    "description": "agent-memory: persistent, compressed memory for Claude Code sessions and multi-agent systems."
+  },
   "plugins": [
     {
       "name": "agent-memory",
