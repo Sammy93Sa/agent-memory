@@ -676,6 +676,15 @@ Measured on real workloads (not synthetic):
 
 ---
 
+## Releasing
+
+1. Set the new version in `pyproject.toml`, `setup.py`, `.claude-plugin/plugin.json` and `.claude-plugin/marketplace.json`, and add a `## [x.y.z]` section to `CHANGELOG.md`. Merge that to `main`.
+2. On GitHub, open **Actions → Release → Run workflow**, choose `main`, and enter the version (e.g. `0.1.0`).
+
+The workflow runs the tests, builds the notes from the CHANGELOG section (`python scripts/release_notes.py 0.1.0` shows them locally), and publishes the release with the tag `v0.1.0`. It stops if the version files and the CHANGELOG disagree, or if the release already exists.
+
+---
+
 ## API Reference
 
 See [API_REFERENCE.md](./API_REFERENCE.md) for the complete SDK documentation, and [CHANGELOG.md](./CHANGELOG.md) for what changed in each release.
