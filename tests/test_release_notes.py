@@ -29,6 +29,9 @@ def make_repo(tmp_path, version="0.2.0", changelog=CHANGELOG):
     (tmp_path / ".claude-plugin").mkdir()
     (tmp_path / ".claude-plugin" / "plugin.json").write_text(json.dumps({"version": version}))
     (tmp_path / "pyproject.toml").write_text(f'[project]\nname = "x"\nversion = "{version}"\n')
+    (tmp_path / "setup.py").write_text(f'setup(\n    name="x",\n    version="{version}",\n)\n')
+    (tmp_path / ".claude-plugin" / "marketplace.json").write_text(json.dumps(
+        {"plugins": [{"name": "agent-memory", "version": version}]}))
     (tmp_path / "CHANGELOG.md").write_text(changelog)
     return tmp_path
 
@@ -52,6 +55,18 @@ def test_notes_have_install_and_changes(tmp_path):
 def test_rejects_bad_versions(tmp_path, version, error):
     with pytest.raises(ReleaseError, match=error):
         release_notes(version, make_repo(tmp_path))
+
+
+@pytest.mark.parametrize("stale", ["setup.py", "marketplace.json"])
+def test_every_version_file_is_checked(tmp_path, stale):
+    repo = make_repo(tmp_path)
+    if stale == "setup.py":
+        (repo / "setup.py").write_text('setup(\n    version="0.1.0",\n)\n')
+    else:
+        (repo / ".claude-plugin" / "marketplace.json").write_text(json.dumps(
+            {"plugins": [{"name": "agent-memory", "version": "0.1.0"}]}))
+    with pytest.raises(ReleaseError, match=f"{stale} says 0.1.0"):
+        release_notes("0.2.0", repo)
 
 
 def test_missing_section(tmp_path):

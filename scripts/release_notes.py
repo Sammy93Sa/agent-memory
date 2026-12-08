@@ -4,7 +4,7 @@
 Usage: python scripts/release_notes.py 0.1.0
 
 Exits with an error if the version is malformed, has no CHANGELOG section,
-or does not match the version in .claude-plugin/plugin.json and pyproject.toml.
+or does not match the version in plugin.json, marketplace.json, pyproject.toml and setup.py.
 """
 
 import json
@@ -46,11 +46,26 @@ def changelog_section(changelog: str, version: str) -> str:
     return body
 
 
+def _match(pattern: str, path: Path):
+    if not path.exists():
+        return None
+    found = re.search(pattern, path.read_text(), re.MULTILINE)
+    return found.group(1) if found else None
+
+
 def declared_versions(root: Path = ROOT) -> dict:
+    """The version each file declares (None if a file or its version is missing)."""
     plugin = json.loads((root / ".claude-plugin" / "plugin.json").read_text())["version"]
-    pyproject = re.search(r'^version\s*=\s*"([^"]+)"', (root / "pyproject.toml").read_text(),
-                          re.MULTILINE)
-    return {"plugin.json": plugin, "pyproject.toml": pyproject.group(1) if pyproject else None}
+    versions = {
+        "plugin.json": plugin,
+        "pyproject.toml": _match(r'^version\s*=\s*"([^"]+)"', root / "pyproject.toml"),
+        "setup.py": _match(r'^\s*version\s*=\s*"([^"]+)"', root / "setup.py"),
+    }
+    marketplace = root / ".claude-plugin" / "marketplace.json"
+    plugins = json.loads(marketplace.read_text()).get("plugins", []) if marketplace.exists() else []
+    versions["marketplace.json"] = next(
+        (p.get("version") for p in plugins if p.get("name") == "agent-memory"), None)
+    return versions
 
 
 def release_notes(version: str, root: Path = ROOT) -> str:
